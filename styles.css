@@ -168,7 +168,7 @@ dialog::backdrop{background:#0a0b0db3}
 .open3d:hover span{background:var(--sun);color:var(--ink)}
 
 #viewer{width:min(1500px,calc(100vw - 32px));height:min(900px,calc(100dvh - 32px));max-width:none;max-height:none;padding:0;overflow:hidden}
-#viewer[open]{display:grid;grid-template-columns:minmax(0,1fr) 370px}
+#viewer[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(370px,32vw,460px)}
 .stage{position:relative;background:#e8e8ea;overflow:hidden;height:100%}
 #stage{position:absolute;inset:0}
 #stage canvas,#stage>svg{display:block;width:100%;height:100%;touch-action:none}
@@ -181,8 +181,21 @@ dialog::backdrop{background:#0a0b0db3}
 .modes button:hover{background:var(--sun)}
 .modes button[aria-pressed=true]{background:var(--dark);color:#fff}
 #hint{position:absolute;left:16px;right:16px;bottom:16px;width:fit-content;background:#fffffff0;border-radius:6px;padding:8px 14px;font-size:15px;pointer-events:none}
-.side{color:#fff;border-radius:0;padding:12px 20px 20px;overflow-y:auto}
-#closeViewer{float:right}
+.side{color:#fff;border-radius:0;padding:0;display:flex;flex-direction:column;min-height:0}
+.maphead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 6px 20px}
+.maphead span{font-size:14px;opacity:.85;margin-left:6px}
+#map{position:relative;flex:none;height:min(42vh,380px);background:#fff;color:var(--ink);overflow:hidden;cursor:crosshair}
+#map>svg:first-child{display:block;width:100%;height:100%}
+#map>svg:first-child:not(:only-child){position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#map svg image{mix-blend-mode:multiply}
+.maptags button{position:absolute;left:0;top:0;min-height:20px;padding:0 4px;font-size:12px;line-height:1.3;font-weight:700;border-radius:4px;background:none;color:var(--ink);white-space:nowrap;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 5px #fff}
+.maptags button.on,.tags3d button.on{background:var(--sun);z-index:1}
+.you{position:absolute;left:-60px;top:-60px;width:120px;height:120px;pointer-events:none;z-index:2}
+.you path{fill:#e8590c;opacity:.4}
+.you circle{fill:#e8590c;stroke:#fff;stroke-width:3}
+.pin{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#e8590c;border:3px solid #fff;box-shadow:0 1px 5px #0008;pointer-events:none;z-index:2}
+.pin[hidden]{display:none}
+.info{padding:4px 20px 20px;overflow-y:auto;min-height:0}
 .small{font-size:14px;opacity:.85;margin-top:16px}
 
 @media(max-width:1080px){
@@ -213,11 +226,13 @@ dialog::backdrop{background:#0a0b0db3}
 @media(max-width:860px){
   #viewer{width:100vw;height:100dvh;margin:0;border-radius:0;overflow-y:auto}
   #viewer[open]{display:block}
-  .stage{height:62dvh}
-  .side{overflow:visible}
+  .stage{height:54dvh}
+  .side{display:block}.info{overflow:visible}
+  #map{height:34dvh}
   .side .quiet{position:fixed;right:10px;top:10px;z-index:2;background:#fff;color:var(--ink);padding-inline:14px;float:none}
-  .modes{right:90px;left:10px;top:10px}.modes button{padding-inline:12px}
-  #hint{left:10px;right:10px;bottom:10px;font-size:14px}
+  .modes{right:84px;left:10px;top:10px;gap:4px}.modes button{padding-inline:9px;font-size:14px}
+  #hint{left:10px;right:10px;bottom:10px;font-size:13px;line-height:1.35;padding:6px 10px}
+  .maptags button{font-size:11px}
   .tags3d button{font-size:13px;padding:2px 6px}
 }
 @media(max-width:480px){form,dl{grid-template-columns:minmax(0,1fr)}}

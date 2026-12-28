@@ -225,7 +225,7 @@ $('more').addEventListener('click', () => { s.all = !s.all; drawList(); });
 $('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) { select(r.dataset.id); open3d(s.sel); } });
 
 // 3D view. three.js and the 3D parts load the first time an apartment is opened.
-let viewer3d = null;
+let viewer3d = null, map3d = null;
 const mode = () => {
   const inn = viewer3d?.inside;
   $('above').setAttribute('aria-pressed', !inn); $('inside').setAttribute('aria-pressed', !!inn);
@@ -235,13 +235,17 @@ const mode = () => {
 async function open3d(id) {
   const a = byId.get(id), room = k => t().rooms[k];
   $('viewer').showModal();
+  $('map').innerHTML = cutout(a, 'cutMap');
   $('facts').innerHTML = facts(a, ' id="viewerTitle"');
   if (!viewer3d) $('hint').textContent = t().loading;
   try {
-    const { createViewer } = await import('./viewer.js');
-    viewer3d ??= createViewer($('stage'), t);
+    const [{ createViewer }, { createPlanMap }] = await Promise.all([import('./viewer.js'), import('./planmap.js')]);
     if (s.sel !== id) return;
+    map3d ??= createPlanMap($('map'), { onPoint: p => viewer3d?.point(p), onPick: p => { if (viewer3d?.goTo(p)) mode(); } });
+    viewer3d ??= createViewer($('stage'), t, { onView: v => map3d.follow(v), onPoint: p => map3d.point(p) });
+    map3d.show(cutout(a, 'cutMap'), a.poly);
     viewer3d.load(a.model, room);
+    map3d.label(viewer3d.rooms, room);
     mode();
   } catch (err) {
     console.error(err);
@@ -251,7 +255,13 @@ async function open3d(id) {
 $('above').addEventListener('click', () => { viewer3d?.above(); mode(); });
 $('inside').addEventListener('click', () => { viewer3d?.enter(); mode(); });
 $('fullWalls').addEventListener('click', e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); viewer3d?.fullWalls(on); });
-$('stage').addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (b) { viewer3d.enter(+b.dataset.room); mode(); $('stage').querySelector('canvas').focus(); } });
+// A room name works the same on the plan and in 3D, and lights up on both
+const roomOf = e => e.target.closest?.('[data-room]');
+$('viewer').addEventListener('click', e => { const b = roomOf(e); if (b) { viewer3d.enter(+b.dataset.room); mode(); $('stage').querySelector('canvas').focus(); } });
+['pointerover', 'pointerout', 'focusin', 'focusout'].forEach(k => $('viewer').addEventListener(k, e => {
+  const on = k === 'pointerover' || k === 'focusin' ? roomOf(e)?.dataset.room : null;
+  $('viewer').querySelectorAll('[data-room]').forEach(b => b.classList.toggle('on', b.dataset.room === on));
+}));
 $('detail').addEventListener('click', e => { const b = e.target.closest('[data-3d]'); if (b) open3d(b.dataset['3d']); });
 $('closeViewer').addEventListener('click', () => $('viewer').close());
 

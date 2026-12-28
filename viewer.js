@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import MODELS from './data/models.js';
+import { spread } from './planmap.js';
 
 const CEILING = 2.6, CUT = 1.25, EYE = 1.6, HEAD = 2.4, DOOR = 2.1;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,14 +62,24 @@ function inset(rect, d) {
   return rect.map((v, i) => { const m = i % 2 ? my : mx, dist = Math.hypot(rect[i - i % 2] - mx, rect[i - i % 2 + 1] - my); return v + (m - v) * Math.min(.9, d * 141 / dist); });
 }
 
-export function createViewer(host, text) {
+// Is a plan point (cm) inside a shape with holes?
+function within(rings, x, y) {
+  let odd = false;
+  for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+    if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd;
+  return odd;
+}
+
+export function createViewer(host, text, { onView, onPoint }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const tags = document.createElement('div');
   tags.className = 'tags3d';
-  host.append(renderer.domElement, tags);
+  const pin = document.createElement('i');
+  pin.className = 'pin'; pin.hidden = true;
+  host.append(renderer.domElement, tags, pin);
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
@@ -88,7 +99,7 @@ export function createViewer(host, text) {
   scene.add(sky, sun, sun.target);
 
   let group, raised = [], walls, floors, ceiling, labels = [], corners = [], size = 12, home, inside = false, full = false, grow = 1, queued = false, flight = null;
-  let yaw = 0, pitch = 0;
+  let yaw = 0, pitch = 0, model, mid = [0, 0], spot = null;
   const ray = new THREE.Raycaster();
 
   const draw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
@@ -103,6 +114,10 @@ export function createViewer(host, text) {
     }
     renderer.render(scene, camera);
     placeTags();
+    onView({
+      inside, yaw, x: (camera.position.x + mid[0]) * 100, y: (camera.position.z + mid[1]) * 100,
+      turn: Math.atan2(camera.position.x, camera.position.z), fov: 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)
+    });
   }
   // Everything is one metre tall and scaled, so walls can be cut lower without rebuilding them
   function setHeights() {
@@ -137,6 +152,7 @@ export function createViewer(host, text) {
     group = new THREE.Group(); raised = []; floors = []; walls = [];
     const d = MODELS[id], xs = d.floor[0][0].filter((_, i) => !(i % 2)), ys = d.floor[0][0].filter((_, i) => i % 2);
     const c = [(Math.min(...xs) + Math.max(...xs)) / 200, (Math.min(...ys) + Math.max(...ys)) / 200];
+    model = d; mid = c; spot = null;
     const w = (Math.max(...xs) - Math.min(...xs)) / 100, h = (Math.max(...ys) - Math.min(...ys)) / 100;
     size = Math.hypot(w, h);
     corners = [];
@@ -226,14 +242,16 @@ export function createViewer(host, text) {
     const v = new THREE.Vector3(), any = corners.length;
     // Long apartments are turned so that they use the width or height of the screen
     const side = home.clone().applyAxisAngle(camera.up, Math.PI / 2);
+    const room = Math.min(.8, 1 - 144 / Math.max(288, host.clientHeight));   // clear of the buttons and the hint
     fit: for (let k = .4; k < 4; k += .04) for (const from of [home, side]) {
       camera.position.copy(from).multiplyScalar(k); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-      if (any && corners.every(p => { v.copy(p).project(camera); return Math.abs(v.x) < .93 && v.y < .8 && v.y > -.8; })) break fit;
+      if (any && corners.every(p => { v.copy(p).project(camera); return Math.abs(v.x) < .93 && Math.abs(v.y) < room; })) break fit;
     }
     orbit.target.set(0, 0, 0); orbit.update();
     draw();
   }
-  function enter(i) {
+  // Step into a room, or onto an exact spot
+  function enter(i, at) {
     const start = labels[i ?? Math.max(0, labels.findIndex(l => l.k === 'living'))];
     inside = true; flight = null; grow = 1;
     M.cap.color.set('#f6f1e9');
@@ -241,7 +259,7 @@ export function createViewer(host, text) {
     canvas.style.cursor = 'grab';
     camera.fov = 72; sky.intensity = 2.5; sun.intensity = 1.2;
     setHeights(); resize();
-    camera.position.set(start.p.x, EYE, start.p.z);
+    camera.position.set(at ? at.x : start.p.x, EYE, at ? at.z : start.p.z);
     // Face the longest free view, windows first
     let best = -1;
     scene.updateMatrixWorld(true);
@@ -252,6 +270,20 @@ export function createViewer(host, text) {
       if (dist > best) { best = dist; yaw = a * Math.PI / 8; }
     }
     pitch = -.12; look();
+  }
+  // The nearest place to a plan point (cm) where a person can stand
+  function goTo([px, py]) {
+    const solid = [...model.wall, ...model.win.map(w => [w[1]]), ...model.items.filter(i => i[0] === 'wardrobe').map(i => [i[1]])];
+    const clear = (x, y) => model.floor.some(f => within(f, x, y)) && !solid.some(r => within(r, x, y));
+    const ring = (x, y, d, n) => Array.from({ length: n }, (_, i) => [x + d * Math.cos(i * 2 * Math.PI / n), y + d * Math.sin(i * 2 * Math.PI / n)]);
+    for (let d = 0; d <= 120; d += 10) for (const [x, y] of ring(px, py, d, d ? 16 : 1)) {
+      if (!clear(x, y) || !ring(x, y, 25, 8).every(q => clear(...q))) continue;
+      const at = { x: x / 100 - mid[0], z: y / 100 - mid[1] };
+      if (!inside) enter(null, at);
+      else { flight = null; camera.position.set(at.x, EYE, at.z); draw(); }
+      return true;
+    }
+    return false;
   }
   function look() { camera.rotation.set(pitch, yaw, 0, 'YXZ'); draw(); }
   function step(dist) {
@@ -265,19 +297,18 @@ export function createViewer(host, text) {
 
   function placeTags() {
     const v = new THREE.Vector3(), w = host.clientWidth, h = host.clientHeight;
-    const placed = [];
+    const shown = [];
     [...tags.children].forEach((el, i) => {
       v.copy(labels[i].p).project(camera);
       el.hidden = inside || v.z > 1 || grow < 1;
-      if (el.hidden) return;
-      const x = (v.x + 1) / 2 * w, half = el.offsetWidth / 2, tall = el.offsetHeight + 2;
-      let y = (1 - v.y) / 2 * h;
-      // Nearest free height: try the spot itself, then just above or below each label it touches
-      const near = placed.filter(o => Math.abs(o.x - x) < o.half + half + 2), y0 = y;
-      y = [y0, ...near.flatMap(o => [o.y - tall, o.y + tall])].filter(c => near.every(o => Math.abs(o.y - c) > tall - .5)).sort((a, b) => Math.abs(a - y0) - Math.abs(b - y0))[0] ?? y0;
-      placed.push({ x, y, half });
-      el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+      if (!el.hidden) shown.push({ el, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, half: el.offsetWidth / 2, tall: el.offsetHeight + 2 });
     });
+    spread(shown).forEach(o => { o.el.style.transform = `translate(${o.x}px,${o.y}px) translate(-50%,-50%)`; });
+    pin.hidden = !spot || inside;
+    if (!pin.hidden) {
+      v.set(spot[0] / 100 - mid[0], .02, spot[1] / 100 - mid[1]).project(camera);
+      pin.style.transform = `translate(${(v.x + 1) / 2 * w}px,${(1 - v.y) / 2 * h}px)`;
+    }
   }
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
@@ -298,6 +329,16 @@ export function createViewer(host, text) {
     if (Math.hypot(dx, dy) > 6) press.moved = true;
     if (press.moved) { yaw = press.yaw + dx * .0045; pitch = Math.max(-1.1, Math.min(.9, press.pitch + dy * .0035)); look(); }
   });
+  // Tell the plan which spot the mouse is on
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons || !model) return;
+    const b = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), camera);
+    ray.far = 200;
+    const hit = ray.intersectObjects([...raised.filter(m => m.visible && m.material !== M.glass), ...floors])[0];
+    onPoint(hit ? [(hit.point.x + mid[0]) * 100, (hit.point.z + mid[1]) * 100] : null);
+  });
+  canvas.addEventListener('pointerleave', () => onPoint(null));
   canvas.addEventListener('pointercancel', () => { press = null; });
   canvas.addEventListener('pointerup', e => {
     if (!press) return;
@@ -327,7 +368,9 @@ export function createViewer(host, text) {
   });
 
   return {
-    load, above, enter,
+    load, above, enter, goTo,
+    point(p) { spot = p && model.floor.some(f => within(f, ...p)) ? p : null; draw(); },
+    get rooms() { return model.labels.map(([k, x, y]) => ({ k, x, y })); },
     tags,
     fullWalls(v) { full = v; setHeights(); draw(); },
     rename(roomName) { [...tags.children].forEach((el, i) => { el.textContent = roomName(labels[i].k); }); },

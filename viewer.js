@@ -32,7 +32,7 @@ const tiles = pattern(256, 1.2, (g, n) => {
   for (const v of [0, n / 2]) { g.strokeRect(v, -5, n, n + 10); g.strokeRect(-5, v, n + 10, n); }
 });
 const M = {
-  wall: mat('#f6f1e9'), cap: mat('#143a2f'), wood: mat('#ffffff', { roughness: .6, map: planks }), tile: mat('#ffffff', { roughness: .5, map: tiles }),
+  wall: mat('#f6f1e9'), cap: mat('#16171a'), wood: mat('#ffffff', { roughness: .6, map: planks }), tile: mat('#ffffff', { roughness: .5, map: tiles }),
   glass: mat('#a9cfe0', { transparent: true, opacity: .32, roughness: .1, depthWrite: false }), frame: mat('#3a3f42'),
   door: mat('#a47a54'), fabric: mat('#7f9c90'), cushion: mat('#93aea3'), linen: mat('#fbfaf7'), blanket: mat('#e9a676'),
   oak: mat('#b98b5e'), dark: mat('#4a4f52'), cabinet: mat('#e3ddd2'), counter: mat('#5a6265'), white: mat('#ffffff', { roughness: .3 }),
@@ -216,12 +216,12 @@ export function createViewer(host, text) {
 
   function above() {
     inside = false; flight = null;
-    scene.background = new THREE.Color('#e4ebe7');
+    scene.background = new THREE.Color('#e8e8ea');
     ceiling.visible = dusk.visible = false; orbit.enabled = true;
     canvas.style.cursor = 'grab';
     camera.fov = 40; sky.intensity = 1.9; sun.intensity = 1.9;
     resize(); setHeights();
-    M.cap.color.set('#143a2f');
+    M.cap.color.set('#16171a');
     // Step back until the whole floor fits the frame
     const v = new THREE.Vector3(), any = corners.length;
     // Long apartments are turned so that they use the width or height of the screen

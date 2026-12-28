@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import MODELS from './data/models.js';
 import { spread } from './planmap.js';
+import { createLandscape } from './landscape.js';
 
 const CEILING = 2.6, CUT = 1.25, EYE = 1.6, HEAD = 2.4, DOOR = 2.1;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -85,10 +86,8 @@ export function createViewer(host, text, { onView, onPoint }) {
   canvas.setAttribute('role', 'img');
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, 1, .05, 200);
-  const dusk = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false,
-    map: pattern(256, 1, (g, n) => { const s = g.createLinearGradient(0, 0, 0, n); [[0, '#5f7ba0'], [.38, '#a9b4c4'], [.47, '#f0c6a0'], [.5, '#f6d9b8'], [.51, '#c9b9a4'], [.6, '#9a9c8e'], [1, '#7c8478']].forEach(([a, c]) => s.addColorStop(a, c)); g.fillStyle = s; g.fillRect(0, 0, n, n); }) }));
-  scene.add(dusk);
+  const camera = new THREE.PerspectiveCamera(40, 1, .05, 600);
+  let nature = null, floorNo = 1;                      // the landscape is made the first time someone steps inside
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enableDamping: false, maxPolarAngle: 1.45, minDistance: 3, maxDistance: 45 });
   const sky = new THREE.HemisphereLight('#ffffff', '#d8c8b4', 1.9);
@@ -147,12 +146,12 @@ export function createViewer(host, text, { onView, onPoint }) {
     return m;
   }
 
-  function load(id, roomName) {
+  function load(id, floor, roomName) {
     if (group) { scene.remove(group); group.traverse(o => o.geometry?.dispose()); }
     group = new THREE.Group(); raised = []; floors = []; walls = [];
     const d = MODELS[id], xs = d.floor[0][0].filter((_, i) => !(i % 2)), ys = d.floor[0][0].filter((_, i) => i % 2);
     const c = [(Math.min(...xs) + Math.max(...xs)) / 200, (Math.min(...ys) + Math.max(...ys)) / 200];
-    model = d; mid = c; spot = null;
+    model = d; mid = c; spot = null; floorNo = floor;
     const w = (Math.max(...xs) - Math.min(...xs)) / 100, h = (Math.max(...ys) - Math.min(...ys)) / 100;
     size = Math.hypot(w, h);
     corners = [];
@@ -233,7 +232,7 @@ export function createViewer(host, text, { onView, onPoint }) {
   function above() {
     inside = false; flight = null;
     scene.background = new THREE.Color('#e8e8ea');
-    ceiling.visible = dusk.visible = false; orbit.enabled = true;
+    ceiling.visible = false; if (nature) nature.group.visible = false; scene.fog = null; M.glass.opacity = .32; orbit.enabled = true;
     canvas.style.cursor = 'grab';
     camera.fov = 40; sky.intensity = 1.9; sun.intensity = 1.9;
     resize(); setHeights();
@@ -255,20 +254,24 @@ export function createViewer(host, text, { onView, onPoint }) {
     const start = labels[i ?? Math.max(0, labels.findIndex(l => l.k === 'living'))];
     inside = true; flight = null; grow = 1;
     M.cap.color.set('#f6f1e9');
-    ceiling.visible = dusk.visible = true; orbit.enabled = false;
+    if (!nature) { nature = createLandscape(); scene.add(nature.group); }
+    nature.place(floorNo, mid);
+    ceiling.visible = nature.group.visible = true; scene.fog = nature.fog; M.glass.opacity = .1; orbit.enabled = false;
     canvas.style.cursor = 'grab';
     camera.fov = 72; sky.intensity = 2.5; sun.intensity = 1.2;
     setHeights(); resize();
     camera.position.set(at ? at.x : start.p.x, EYE, at ? at.z : start.p.z);
-    // Face the longest free view, windows first
-    let best = -1;
+    // Face the longest free view, with windows and open air first
     scene.updateMatrixWorld(true);
-    for (let a = 0; a < 16; a++) {
-      const dir = new THREE.Vector3(-Math.sin(a * Math.PI / 8), 0, -Math.cos(a * Math.PI / 8));
-      ray.set(camera.position, dir); ray.far = 20;
-      const hit = ray.intersectObjects(walls)[0], dist = hit ? hit.distance + (hit.object.material === M.glass ? 6 : 0) : 6;
-      if (dist > best) { best = dist; yaw = a * Math.PI / 8; }
-    }
+    const free = Array.from({ length: 16 }, (_, a) => {
+      ray.set(camera.position, new THREE.Vector3(-Math.sin(a * Math.PI / 8), 0, -Math.cos(a * Math.PI / 8))); ray.far = 20;
+      const hit = ray.intersectObjects(walls)[0];
+      return hit ? hit.distance + (hit.object.material === M.glass ? 6 : 0) : 0;
+    });
+    // On a balcony many directions are open: face the middle of them. Indoors an open one is only a door ajar.
+    const outdoors = free.filter(d => !d).length > 3, open = free.map(d => d || (outdoors ? 14 : 6));
+    const wide = a => open[a] + (outdoors ? .4 * (open[(a + 1) % 16] + open[(a + 15) % 16]) : 0);
+    yaw = free.reduce((best, _, a) => wide(a) > wide(best) ? a : best, 0) * Math.PI / 8;
     pitch = -.12; look();
   }
   // The nearest place to a plan point (cm) where a person can stand

@@ -244,7 +244,7 @@ async function open3d(id) {
     map3d ??= createPlanMap($('map'), { onPoint: p => viewer3d?.point(p), onPick: p => { if (viewer3d?.goTo(p)) mode(); } });
     viewer3d ??= createViewer($('stage'), t, { onView: v => map3d.follow(v), onPoint: p => map3d.point(p) });
     map3d.show(cutout(a, 'cutMap'), a.poly);
-    viewer3d.load(a.model, room);
+    viewer3d.load(a.model, a.floor, room);
     map3d.label(viewer3d.rooms, room);
     mode();
   } catch (err) {

@@ -24,7 +24,7 @@ const T = {
     view3d: 'Pamja 3D e banesës', open3d: 'Shiko në 3D', loading: 'Po hapet pamja 3D…', no3d: 'Pamja 3D nuk hapet në këtë pajisje.',
     hintAbove: 'Tërhiqni për ta rrotulluar, zmadhoni me rrotëz ose me dy gishta. Prekni emrin e një dhome për të hyrë.',
     hintInside: 'Tërhiqni për të parë përreth. Prekni dyshemenë për të ecur, ose përdorni shigjetat.',
-    rooms: { hall: 'Korridor', living: 'Dhoma e ditës', kitchen: 'Kuzhina dhe tryezaria', storage: 'Depo', bedroom: 'Dhoma e gjumit', bath: 'Banjo', wc: 'WC', balcony: 'Ballkon', loggia: 'Lozhë', terrace: 'Terasë' }
+    rooms: { hall: 'Korridor', living: 'Dhoma e ditës', kitchen: 'Kuzhina dhe tryezaria', storage: 'Depo', bedroom: 'Dhoma e gjumit', bath: 'Banjo', wc: 'WC', balcony: 'Ballkon', loggia: 'Ballkon', terrace: 'Terasë' }
   },
   en: {
     floor: 'Floor', block: 'Block', both: 'Both blocks', apts: n => n === 1 ? '1 apartment' : `${n} apartments`,
@@ -45,7 +45,7 @@ const T = {
     view3d: '3D view of the apartment', open3d: 'View in 3D', loading: 'Opening the 3D view…', no3d: 'The 3D view cannot open on this device.',
     hintAbove: 'Drag to turn, scroll or pinch to zoom. Click a room name to step inside.',
     hintInside: 'Drag to look around. Click the floor to walk, or use the arrow keys.',
-    rooms: { hall: 'Hallway', living: 'Living room', kitchen: 'Kitchen and dining', storage: 'Storage', bedroom: 'Bedroom', bath: 'Bathroom', wc: 'WC', balcony: 'Balcony', loggia: 'Loggia', terrace: 'Terrace' }
+    rooms: { hall: 'Hallway', living: 'Living room', kitchen: 'Kitchen and dining', storage: 'Storage', bedroom: 'Bedroom', bath: 'Bathroom', wc: 'WC', balcony: 'Balcony', loggia: 'Balcony', terrace: 'Terrace' }
   }
 };
 

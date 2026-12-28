@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<title>Florenti Apartments</title>
+<meta name="claude:search" content="Property sales website for Florenti, a residential building with 88 apartments. Visitors pick a floor on the building's facade, open an interactive floor plan, filter by bedrooms and size, compare saved apartments and prepare an enquiry. Dusk photography, deep evergreen and white, in Albanian and English. Also: real estate landing page, apartment finder.">
+<meta name="description" content="88 banesa me një deri në tri dhoma gjumi. Zgjidhni katin, shikoni planimetrinë dhe kërkoni ofertë.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Florenti">
+<meta property="og:image" content="img/views/03-corner-left.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23143a2f'/%3E%3Cpath d='M10 26V7h13v4h-8.500v4.500H21v4h-6.500V26z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#top">Florenti</a>
+  <nav>
+    <a href="#apartments" data-en="Apartments">Banesat</a>
+    <a href="#building" data-en="Building">Ndërtesa</a>
+    <a href="#contact" data-en="Contact">Kontakti</a>
+  </nav>
+  <button id="openSaved" type="button"><span data-en="Saved">Të ruajturat</span> <b id="savedCount">0</b></button>
+  <button id="lang" type="button" lang="en" aria-label="Switch to English">EN</button>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="intro">
+    <h1 data-en="Choose your apartment, floor by floor">Zgjidhni banesën tuaj, kat pas kati</h1>
+    <p data-en="88 apartments with one to three bedrooms, from 58 to 154 m². Pick a floor on the building to open its plan.">88 banesa me një deri në tri dhoma gjumi, nga 58 deri në 154 m². Zgjidhni një kat në ndërtesë për të hapur planimetrinë.</p>
+  </div>
+  <div class="facade">
+    <svg id="facade" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="group" aria-label="Katet e ndërtesës" data-en-label="Floors of the building">
+      <image href="img/views/04-front.webp" width="1600" height="900"/>
+      <g id="bands"></g>
+    </svg>
+    <div id="readout" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="apartments" class="explorer">
+  <div class="head">
+    <h2 data-en="Find your floor plan">Gjeni planimetrinë tuaj</h2>
+    <div id="floors" role="group" aria-label="Kati" data-en-label="Floor"></div>
+  </div>
+
+  <div class="filters">
+    <div id="beds" role="group" aria-label="Dhoma gjumi" data-en-label="Bedrooms"></div>
+    <div id="blocks" role="group" aria-label="Blloku" data-en-label="Block"></div>
+    <label class="range" for="size"><span id="sizeText"></span><input id="size" type="range" min="55" max="155" step="5" value="55"></label>
+    <button id="reset" type="button" class="quiet" data-en="Clear filters">Pastro filtrat</button>
+  </div>
+
+  <div class="work">
+    <div class="plan">
+      <div class="scroll" id="planScroll" tabindex="0" role="region" aria-label="Planimetria" data-en-label="Floor plan"><svg id="plan" role="group"></svg></div>
+      <div class="planfoot">
+        <p id="planNote" aria-live="polite"></p>
+        <p class="north"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g transform="rotate(-69 12 12)"><path d="M12 1 18 22 12 17z" fill="currentColor"/><path d="M12 1 6 22 12 17z" fill="none" stroke="currentColor"/></g></svg><span data-en="North">Veriu</span></p>
+      </div>
+    </div>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="listing">
+  <div class="head">
+    <h2 id="listTitle"></h2>
+    <label for="sort"><span data-en="Sort by">Rendit sipas</span>
+      <select id="sort">
+        <option value="floor" data-en="Floor">Katit</option>
+        <option value="small" data-en="Smallest first">Më të voglat së pari</option>
+        <option value="large" data-en="Largest first">Më të mëdhatë së pari</option>
+        <option value="out" data-en="Largest outdoor space">Hapësira e jashtme më e madhe</option>
+      </select></label>
+  </div>
+  <div id="list"></div>
+  <button id="more" type="button" class="line"></button>
+</section>
+
+<section id="building" class="building">
+  <div class="head">
+    <h2 data-en="Walk around the building">Shëtitni rreth ndërtesës</h2>
+    <p data-en="Drag the picture or use the slider.">Tërhiqni pamjen ose përdorni rrëshqitësin.</p>
+  </div>
+  <div id="walk"></div>
+  <div class="turn">
+    <button id="prev" type="button" aria-label="Pamja e mëparshme" data-en-label="Previous view">←</button>
+    <input id="angle" type="range" min="0" max="10" step="1" value="3" aria-label="Këndi i pamjes" data-en-label="Viewing angle">
+    <button id="next" type="button" aria-label="Pamja tjetër" data-en-label="Next view">→</button>
+  </div>
+  <dl>
+    <div><dt data-en="Planted terraces">Terasa të gjelbra</dt><dd data-en="From floor 5 the building steps back and the freed roofs are planted.">Nga kati 5 ndërtesa tërhiqet dhe kulmet e liruara mbillen me gjelbërim.</dd></div>
+    <div><dt data-en="Outdoor space for all">Hapësirë e jashtme për të gjithë</dt><dd data-en="Every apartment has a balcony, loggia or terrace, from 4 to 21 m².">Çdo banesë ka ballkon, lozhë ose terasë, nga 4 deri në 21 m².</dd></div>
+    <div><dt data-en="Parquet and ceramic">Parket dhe keramikë</dt><dd data-en="Parquet in living rooms and bedrooms, ceramic tiles in bathrooms and on balconies.">Parket në dhoma të ditës dhe të gjumit, pllaka keramike në banjo dhe ballkone.</dd></div>
+    <div><dt data-en="Lifts in both blocks">Ashensorë në të dy blloqet</dt><dd data-en="Blocks A and B each have their own stairs and lifts. Ceilings are 2.6 m high.">Blloqet A dhe B kanë shkallë dhe ashensorë të veçantë. Lartësia e tavanit është 2.6 m.</dd></div>
+  </dl>
+</section>
+
+<section id="contact" class="contact">
+  <div>
+    <h2 data-en="Ask for an offer">Kërkoni ofertë</h2>
+    <p data-en="Leave your name and phone number. The apartments you chose are already in the message.">Shënoni emrin dhe numrin e telefonit. Banesat që keni zgjedhur janë tashmë në mesazh.</p>
+    <div id="direct"></div>
+  </div>
+  <form id="form">
+    <label for="name"><span data-en="Name">Emri</span><input id="name" autocomplete="name" required></label>
+    <label for="phone"><span data-en="Phone">Telefoni</span><input id="phone" type="tel" autocomplete="tel" required></label>
+    <label for="message" class="wide"><span data-en="Message">Mesazhi</span><textarea id="message" rows="4"></textarea></label>
+    <button type="submit" class="solid" id="send"></button>
+    <p id="sent" role="status"></p>
+  </form>
+</section>
+
+</main>
+
+<footer>
+  <p class="logo">Florenti</p>
+  <p>Florenti Trans Sh.P.K<br>Rr. Haxhi Zeka, 42000 Vushtrri</p>
+  <p><span data-en="Architecture">Arkitektura</span>: DX Architects</p>
+  <p data-en="Images are visualisations and the surroundings are illustrative. Areas come from the main project dated 2 November 2026.">Pamjet janë vizualizime dhe rrethina është ilustruese. Sipërfaqet janë nga projekti kryesor i datës 2 nëntor 2026.</p>
+</footer>
+
+<dialog id="saved" aria-labelledby="savedTitle">
+  <div class="head"><h2 id="savedTitle" data-en="Saved apartments">Banesat e ruajtura</h2><button id="closeSaved" type="button" class="quiet" data-en="Close">Mbyll</button></div>
+  <div id="compare"></div>
+</dialog>
+
+<script src="config.js"></script>
+<script src="data/apartments.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -272,7 +272,9 @@ export function createViewer(host, text) {
       if (el.hidden) return;
       const x = (v.x + 1) / 2 * w, half = el.offsetWidth / 2, tall = el.offsetHeight + 2;
       let y = (1 - v.y) / 2 * h;
-      for (const o of placed) if (Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < tall) y = o.y + (y < o.y ? -tall : tall);
+      // Nearest free height: try the spot itself, then just above or below each label it touches
+      const near = placed.filter(o => Math.abs(o.x - x) < o.half + half + 2), y0 = y;
+      y = [y0, ...near.flatMap(o => [o.y - tall, o.y + tall])].filter(c => near.every(o => Math.abs(o.y - c) > tall - .5)).sort((a, b) => Math.abs(a - y0) - Math.abs(b - y0))[0] ?? y0;
       placed.push({ x, y, half });
       el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
     });

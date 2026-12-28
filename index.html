@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Florenti Apartments</title>
-<meta name="claude:search" content="Property sales website for Florenti, a residential building with 88 apartments. Visitors pick a floor on the building's facade, open an interactive floor plan, filter by bedrooms and size, compare saved apartments and prepare an enquiry. Dusk photography, deep evergreen and white, in Albanian and English. Also: real estate landing page, apartment finder.">
+<meta name="claude:search" content="Property sales website for Florenti, a residential building with 88 apartments. Visitors pick a floor on the building's facade, open an interactive floor plan, view each apartment in 3D or walk inside it, filter by bedrooms and size, compare saved apartments and prepare an enquiry. Dusk photography, deep evergreen and white, in Albanian and English. Also: real estate landing page, apartment finder.">
 <meta name="description" content="88 banesa me një deri në tri dhoma gjumi. Zgjidhni katin, shikoni planimetrinë dhe kërkoni ofertë.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="Florenti">
@@ -123,6 +123,20 @@
   <p><span data-en="Architecture">Arkitektura</span>: DX Architects</p>
   <p data-en="Images are visualisations and the surroundings are illustrative. Areas come from the main project dated 2 November 2026.">Pamjet janë vizualizime dhe rrethina është ilustruese. Sipërfaqet janë nga projekti kryesor i datës 2 nëntor 2026.</p>
 </footer>
+
+<dialog id="viewer" aria-labelledby="viewerTitle">
+  <div class="stage">
+    <div id="stage"></div>
+    <div class="modes" role="group" aria-label="Pamja 3D" data-en-label="3D view">
+      <button id="above" type="button" aria-pressed="true" data-en="From above">Nga lart</button>
+      <button id="inside" type="button" aria-pressed="false" data-en="Walk inside">Hyr brenda</button>
+      <button id="fullWalls" type="button" aria-pressed="false" data-en="Full walls">Mure të plota</button>
+    </div>
+    <p id="hint" aria-live="polite"></p>
+  </div>
+  <div class="side"><button id="closeViewer" type="button" class="quiet" data-en="Close">Mbyll</button><div id="facts"></div>
+  <p class="small" data-en="The 3D view is built from the architect's plan. Colours, finishes and furniture are illustrative.">Pamja 3D është ndërtuar nga plani i arkitektit. Ngjyrat, materialet dhe mobiliet janë ilustruese.</p></div>
+</dialog>
 
 <dialog id="saved" aria-labelledby="savedTitle">
   <div class="head"><h2 id="savedTitle" data-en="Saved apartments">Banesat e ruajtura</h2><button id="closeSaved" type="button" class="quiet" data-en="Close">Mbyll</button></div>

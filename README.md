@@ -18,3 +18,7 @@ Preview locally: `python3 -m http.server` and open http://localhost:8000
 
 Floors 1 to 7 are included. Floor 8 appears in the renderings but has no plan yet.
 The plan's own room areas for A7-59 add up to 108.60 m², while its printed total is 103.40 m². The site shows the printed total.
+
+The same script writes `data/models.js`, the walls, windows, doors and furniture behind the 3D view (`viewer.js`).
+The layout follows the plans. Colours, finishes and furniture heights are illustrative.
+The 3D view uses three.js 0.170, kept in `vendor/`.

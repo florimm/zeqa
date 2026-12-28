@@ -21,6 +21,9 @@ const T = {
     copied: 'Mesazhi u kopjua. Kontakti i shitjes nuk është shtuar ende në këtë faqe.',
     copyFail: 'Mesazhi nuk u kopjua. Kontakti i shitjes nuk është shtuar ende në këtë faqe.',
     opened: 'Mesazhi u përgatit. Dërgojeni në dritaren që u hap.', name: 'Emri', phone: 'Telefoni',
+    view3d: 'Pamja 3D e banesës', open3d: 'Shiko në 3D', loading: 'Po hapet pamja 3D…', no3d: 'Pamja 3D nuk hapet në këtë pajisje.',
+    hintAbove: 'Tërhiqni për ta rrotulluar, zmadhoni me rrotëz ose me dy gishta. Prekni emrin e një dhome për të hyrë.',
+    hintInside: 'Tërhiqni për të parë përreth. Prekni dyshemenë për të ecur, ose përdorni shigjetat.',
     rooms: { hall: 'Korridor', living: 'Dhoma e ditës', kitchen: 'Kuzhina dhe tryezaria', storage: 'Depo', bedroom: 'Dhoma e gjumit', bath: 'Banjo', wc: 'WC', balcony: 'Ballkon', loggia: 'Lozhë', terrace: 'Terasë' }
   },
   en: {
@@ -39,6 +42,9 @@ const T = {
     copied: 'Message copied. The sales contact has not been added to this page yet.',
     copyFail: 'The message was not copied. The sales contact has not been added to this page yet.',
     opened: 'Your message is ready. Send it in the window that opened.', name: 'Name', phone: 'Phone',
+    view3d: '3D view of the apartment', open3d: 'View in 3D', loading: 'Opening the 3D view…', no3d: 'The 3D view cannot open on this device.',
+    hintAbove: 'Drag to turn, scroll or pinch to zoom. Click a room name to step inside.',
+    hintInside: 'Drag to look around. Click the floor to walk, or use the arrow keys.',
     rooms: { hall: 'Hallway', living: 'Living room', kitchen: 'Kitchen and dining', storage: 'Storage', bedroom: 'Bedroom', bath: 'Bathroom', wc: 'WC', balcony: 'Balcony', loggia: 'Loggia', terrace: 'Terrace' }
   }
 };
@@ -112,14 +118,19 @@ function drawPlan() {
   $('planNote').textContent = t().match(list.filter(fits).length, s.floor);
 }
 
-function drawDetail() {
-  const a = byId.get(s.sel), big = Math.max(...a.rooms.map(r => r[1]));
-  $('detail').innerHTML = `${cutout(a, 'cutDetail')}<div>
-    <h3>${a.id}</h3><p class="sub">${t().floor} ${a.floor}, ${t().block.toLowerCase()} ${a.block}, ${t().beds(a.beds)}</p>
+function facts(a, title = '') {
+  const big = Math.max(...a.rooms.map(r => r[1]));
+  return `<div>
+    <h3${title}>${a.id}</h3><p class="sub">${t().floor} ${a.floor}, ${t().block.toLowerCase()} ${a.block}, ${t().beds(a.beds)}</p>
     <div class="nums">${[['gross', a.gross], ['net', a.net], ['out', a.out]].map(([k, v]) => `<div><b>${v.toFixed(1)} m²</b>${t()[k]}</div>`).join('')}</div>
     <ul class="rooms">${a.rooms.map(([k, v]) => `<li class="${OUTDOOR.includes(k) ? 'o' : ''}"><span>${t().rooms[k]}</span><i style="width:${v / big * 100}%"></i><span>${m2(v)}</span></li>`).join('')}</ul>
     <p class="price">${esc(price(a))}</p>
     <div class="acts"><button type="button" class="solid" data-ask="${a.id}" ${isSold(a) ? 'disabled' : ''}>${t().ask}</button><button type="button" class="line" data-save="${a.id}" aria-pressed="${s.saved.includes(a.id)}">${s.saved.includes(a.id) ? t().saved : t().save}</button></div></div>`;
+}
+function drawDetail() {
+  const a = byId.get(s.sel);
+  $('detail').innerHTML = `<button type="button" class="open3d" data-3d="${a.id}">${cutout(a, 'cutDetail')}<span>${t().open3d}</span></button>${facts(a)}`;
+  if ($('viewer').open) $('facts').innerHTML = facts(a, ' id="viewerTitle"');
 }
 
 function drawList() {
@@ -206,12 +217,43 @@ $('beds').addEventListener('click', e => { const b = e.target.closest('button');
 $('blocks').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; s.block = b.dataset.block; refresh(); refocus(`[data-block="${s.block}"]`); });
 $('size').addEventListener('input', e => { s.min = +e.target.value; $('sizeText').textContent = t().from(s.min); drawPlan(); drawList(); });
 $('reset').addEventListener('click', () => { s.beds.clear(); s.block = ''; s.min = 55; refresh(); });
-const pick = e => { const u = e.target.closest('.unit'); if (u) { select(u.dataset.id); refocus(`.unit[data-id="${s.sel}"]`); } };
+const pick = e => { const u = e.target.closest('.unit'); if (u) { select(u.dataset.id); refocus(`.unit[data-id="${s.sel}"]`); open3d(s.sel); } };
 $('plan').addEventListener('click', pick);
 $('plan').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
 $('sort').addEventListener('change', drawList);
 $('more').addEventListener('click', () => { s.all = !s.all; drawList(); });
-$('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) { select(r.dataset.id); goto('apartments'); } });
+$('list').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) { select(r.dataset.id); open3d(s.sel); } });
+
+// 3D view. three.js and the 3D parts load the first time an apartment is opened.
+let viewer3d = null;
+const mode = () => {
+  const inn = viewer3d?.inside;
+  $('above').setAttribute('aria-pressed', !inn); $('inside').setAttribute('aria-pressed', !!inn);
+  $('fullWalls').hidden = !!inn;
+  $('hint').textContent = inn ? t().hintInside : t().hintAbove;
+};
+async function open3d(id) {
+  const a = byId.get(id), room = k => t().rooms[k];
+  $('viewer').showModal();
+  $('facts').innerHTML = facts(a, ' id="viewerTitle"');
+  if (!viewer3d) $('hint').textContent = t().loading;
+  try {
+    const { createViewer } = await import('./viewer.js');
+    viewer3d ??= createViewer($('stage'), t);
+    if (s.sel !== id) return;
+    viewer3d.load(a.model, room);
+    mode();
+  } catch (err) {
+    console.error(err);
+    $('stage').innerHTML = cutout(a, 'cutStage'); $('hint').textContent = t().no3d;
+  }
+}
+$('above').addEventListener('click', () => { viewer3d?.above(); mode(); });
+$('inside').addEventListener('click', () => { viewer3d?.enter(); mode(); });
+$('fullWalls').addEventListener('click', e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); viewer3d?.fullWalls(on); });
+$('stage').addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (b) { viewer3d.enter(+b.dataset.room); mode(); $('stage').querySelector('canvas').focus(); } });
+$('detail').addEventListener('click', e => { const b = e.target.closest('[data-3d]'); if (b) open3d(b.dataset['3d']); });
+$('closeViewer').addEventListener('click', () => $('viewer').close());
 
 // Save, compare, ask
 document.addEventListener('click', e => {
@@ -222,9 +264,9 @@ document.addEventListener('click', e => {
     else if (s.saved.length < MAX_SAVED) s.saved.push(id);
     else { save.textContent = t().full; return; }
     store('florenti.saved', s.saved); drawSaved(); drawDetail();
-    refocus($('saved').open ? '#closeSaved' : `#detail [data-save="${id}"]`);
+    refocus($('saved').open ? '#closeSaved' : `${$('viewer').open ? '#facts' : '#detail'} [data-save="${id}"]`);
   }
-  if (ask) { $('saved').close(); fillMessage(ask.dataset.ask.split(',')); goto('contact'); $('name').focus({ preventScroll: true }); }
+  if (ask) { $('saved').close(); $('viewer').close(); fillMessage(ask.dataset.ask.split(',')); goto('contact'); $('name').focus({ preventScroll: true }); }
 });
 $('openSaved').addEventListener('click', () => $('saved').showModal());
 $('closeSaved').addEventListener('click', () => $('saved').close());
